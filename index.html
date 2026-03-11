@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QGK – PackScan Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<style>
+:root{
+  --bg:#0d0f0a;--bg2:#131508;--surface:#1a1d12;--surface2:#21251a;
+  --border:#2a2f1e;--border2:#363c28;
+  --text:#e8ecd8;--text2:#8fa070;--text3:#4a5535;
+  --neon:#a8ff3e;--neon2:#7dc423;--neon-dim:rgba(168,255,62,0.10);
+  --red:#ff4d4d;--red-bg:rgba(255,77,77,0.10);
+  --yellow:#ffd84d;--yellow-bg:rgba(255,216,77,0.10);
+  --blue:#4daaff;--blue-bg:rgba(77,170,255,0.10);
+  --orange:#ff8c42;--orange-bg:rgba(255,140,66,0.10);
+  --purple:#c084fc;--purple-bg:rgba(192,132,252,0.10);
+  --radius:10px;--shadow:0 2px 12px rgba(0,0,0,0.4);--shadow-lg:0 8px 32px rgba(0,0,0,0.6);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Space Grotesk',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+/* ── SIDEBAR ── */
+.sidebar{position:fixed;top:0;left:0;width:220px;height:100vh;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:24px 16px;z-index:100;}
+.logo{display:flex;align-items:center;gap:10px;margin-bottom:32px;padding-bottom:20px;border-bottom:1px solid var(--border);}
+.logo-title{font-family:'Black Ops One',cursive;font-size:16px;letter-spacing:3px;color:var(--neon);}
+.logo-sub{font-size:9px;font-family:'Space Mono',monospace;letter-spacing:2px;color:var(--text3);text-transform:uppercase;}
+.nav{flex:1;}
+.nav-label{font-size:9px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--text3);margin-bottom:8px;padding:0 8px;font-family:'Space Mono',monospace;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;cursor:pointer;transition:all 0.15s;font-size:13px;font-weight:500;color:var(--text2);margin-bottom:2px;border:none;background:none;width:100%;text-align:left;font-family:'Space Grotesk',sans-serif;}
+.nav-item:hover{background:var(--surface2);color:var(--text);}
+.nav-item.active{background:var(--neon);color:#0d0f0a;}
+.nav-icon{font-size:15px;}
+.sidebar-footer{padding-top:16px;border-top:1px solid var(--border);}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:var(--neon);display:inline-block;margin-right:8px;}
+.sync-dot.syncing{animation:pulse-dot 1s infinite;background:var(--yellow);}
+.sync-dot.error{background:var(--red);}
+@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:0.3}}
+.sync-row{font-size:11px;color:var(--text3);padding:6px 12px;display:flex;align-items:center;}
+
+/* ── MAIN ── */
+.main{margin-left:220px;min-height:100vh;}
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 28px;height:60px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;}
+.page-title{font-family:'Black Ops One',cursive;font-size:18px;letter-spacing:3px;color:var(--neon);}
+.topbar-actions{display:flex;gap:8px;align-items:center;}
+.topbar-user{display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:8px;border:1px solid var(--border2);background:var(--surface2);cursor:pointer;font-size:12px;color:var(--text2);}
+.topbar-avatar{width:26px;height:26px;background:var(--neon);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#0d0f0a;font-size:11px;font-weight:700;}
+.content{padding:28px;}
+.tab-content{display:none;}
+.tab-content.active{display:block;}
+
+/* ── BUTTONS ── */
+.btn{display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:600;font-family:'Space Grotesk',sans-serif;cursor:pointer;border:none;transition:all 0.15s;}
+.btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border2);}
+.btn-ghost:hover{background:var(--surface2);color:var(--text);}
+.btn-primary{background:var(--neon);color:#0d0f0a;}
+.btn-primary:hover{background:var(--neon2);}
+.btn-danger{background:var(--red-bg);color:var(--red);border:1px solid rgba(255,77,77,0.2);}
+.btn-danger:hover{background:rgba(255,77,77,0.18);}
+.btn-icon{width:30px;height:30px;border-radius:7px;border:1px solid var(--border);background:var(--surface2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:13px;transition:all 0.15s;color:var(--text2);}
+.btn-icon:hover{background:var(--red-bg);border-color:rgba(255,77,77,0.3);color:var(--red);}
+
+/* ── STATS ── */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);}
+.stat-label{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:8px;font-family:'Space Mono',monospace;}
+.stat-value{font-family:'Black Ops One',cursive;font-size:28px;line-height:1;margin-bottom:4px;}
+.stat-sub{font-size:11px;color:var(--text3);font-family:'Space Mono',monospace;}
+.stat-card.neon .stat-value{color:var(--neon);}
+.stat-card.yellow .stat-value{color:var(--yellow);}
+.stat-card.blue .stat-value{color:var(--blue);}
+.stat-card.purple .stat-value{color:var(--purple);}
+
+/* ── CARDS ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);}
+.card-header{padding:18px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);}
+.card-title{font-size:13px;font-weight:600;font-family:'Space Mono',monospace;letter-spacing:0.5px;}
+.card-sub{font-size:11px;color:var(--text3);margin-top:2px;}
+
+/* ── CHARTS ── */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px;}
+.chart-body{padding:20px;}
+.bar-item{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.bar-label{font-size:12px;color:var(--text2);min-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500;}
+.bar-track{flex:1;height:6px;background:var(--bg2);border-radius:3px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:3px;background:var(--neon);transition:width 0.6s cubic-bezier(0.4,0,0.2,1);}
+.bar-fill.yellow{background:var(--yellow);}
+.bar-fill.blue{background:var(--blue);}
+.bar-value{font-family:'Space Mono',monospace;font-size:11px;color:var(--text2);min-width:24px;text-align:right;}
+.hour-chart{display:flex;align-items:flex-end;gap:4px;height:100px;}
+.hour-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end;}
+.hour-bar{width:100%;background:var(--neon);border-radius:3px 3px 0 0;min-height:2px;opacity:0.8;transition:height 0.5s ease;}
+.hour-label{font-size:8px;color:var(--text3);font-family:'Space Mono',monospace;}
+
+/* ── TABLE ── */
+.table-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;margin-bottom:22px;}
+.table-header{padding:16px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);}
+.table-title{font-size:13px;font-weight:600;font-family:'Space Mono',monospace;}
+.search-box{display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:7px 12px;width:240px;}
+.search-box input{border:none;background:none;outline:none;font-size:12px;font-family:'Space Grotesk',sans-serif;color:var(--text);width:100%;}
+.search-box input::placeholder{color:var(--text3);}
+table{width:100%;border-collapse:collapse;}
+thead th{padding:10px 14px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--text3);text-align:left;background:var(--surface2);border-bottom:1px solid var(--border);font-family:'Space Mono',monospace;}
+tbody tr{border-bottom:1px solid var(--border);transition:background 0.1s;}
+tbody tr:last-child{border-bottom:none;}
+tbody tr:hover{background:var(--surface2);}
+tbody td{padding:11px 14px;font-size:12px;color:var(--text);}
+.badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:20px;font-size:10px;font-weight:700;font-family:'Space Mono',monospace;}
+.badge-neon{background:var(--neon-dim);color:var(--neon);border:1px solid rgba(168,255,62,0.2);}
+.badge-yellow{background:var(--yellow-bg);color:var(--yellow);border:1px solid rgba(255,216,77,0.2);}
+.badge-gray{background:var(--surface2);color:var(--text3);border:1px solid var(--border);}
+.badge-red{background:var(--red-bg);color:var(--red);border:1px solid rgba(255,77,77,0.2);}
+.mono{font-family:'Space Mono',monospace;font-size:11px;}
+
+/* ── RANKING ── */
+.ranking-list{padding:16px 20px;display:flex;flex-direction:column;gap:8px;}
+.ranking-item{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;transition:all 0.15s;}
+.ranking-item:hover{border-color:var(--border2);}
+.ranking-item.gold{border-left:3px solid #f59e0b;}
+.ranking-item.silver{border-left:3px solid #9ca3af;}
+.ranking-item.bronze{border-left:3px solid #b45309;}
+.rank-pos{font-family:'Black Ops One',cursive;font-size:16px;min-width:28px;text-align:center;}
+.rank-pos.gold{color:#f59e0b;}.rank-pos.silver{color:#9ca3af;}.rank-pos.bronze{color:#b45309;}.rank-pos.other{color:var(--text3);font-size:12px;}
+.rank-avatar{width:34px;height:34px;border-radius:50%;background:var(--neon);color:#0d0f0a;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0;}
+.rank-info{flex:1;min-width:0;}
+.rank-name{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.rank-detail{font-size:10px;color:var(--text3);font-family:'Space Mono',monospace;margin-top:1px;}
+.rank-bar-wrap{flex:2;display:flex;align-items:center;gap:8px;}
+.rank-track{flex:1;height:5px;background:var(--bg2);border-radius:3px;overflow:hidden;}
+.rank-fill{height:100%;border-radius:3px;background:var(--neon);transition:width 0.6s ease;}
+.rank-count{font-family:'Black Ops One',cursive;font-size:16px;min-width:36px;text-align:right;color:var(--text);}
+
+/* ── LOGIN ── */
+.login-screen{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:9000;padding:20px;}
+.login-screen.hidden{display:none;}
+.login-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:40px 32px;width:100%;max-width:380px;box-shadow:var(--shadow-lg);}
+.login-title{font-family:'Black Ops One',cursive;font-size:24px;letter-spacing:4px;color:var(--neon);text-align:center;margin-bottom:4px;}
+.login-sub{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--text3);text-transform:uppercase;text-align:center;margin-bottom:28px;}
+.login-field{margin-bottom:12px;}
+.login-field label{display:block;font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:5px;font-family:'Space Mono',monospace;}
+.login-field input{width:100%;padding:11px 14px;border:1px solid var(--border2);border-radius:8px;font-size:14px;font-family:'Space Grotesk',sans-serif;background:var(--surface2);color:var(--text);outline:none;transition:all 0.2s;}
+.login-field input:focus{border-color:var(--neon);box-shadow:0 0 0 3px rgba(168,255,62,0.08);}
+.login-btn{width:100%;padding:12px;background:var(--neon);color:#0d0f0a;border:none;border-radius:10px;font-size:14px;font-weight:700;font-family:'Space Grotesk',sans-serif;cursor:pointer;margin-top:8px;transition:all 0.18s;}
+.login-btn:hover{background:var(--neon2);transform:translateY(-1px);}
+.login-btn:disabled{background:var(--border2);color:var(--text3);cursor:not-allowed;transform:none;}
+.login-error{background:var(--red-bg);color:var(--red);border:1px solid rgba(255,77,77,0.3);border-radius:8px;padding:10px 14px;font-size:12px;margin-bottom:12px;display:none;}
+
+/* ── USERS / LOJAS ── */
+.user-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 18px;display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;transition:all 0.15s;}
+.user-info{display:flex;align-items:center;gap:12px;}
+.user-avatar{width:36px;height:36px;border-radius:50%;background:var(--neon);color:#0d0f0a;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0;}
+.user-avatar.admin{background:var(--blue);}
+.user-name{font-weight:600;font-size:13px;}
+.user-email{font-size:11px;color:var(--text3);font-family:'Space Mono',monospace;}
+.user-actions{display:flex;align-items:center;gap:8px;}
+.role-badge{padding:3px 9px;border-radius:20px;font-size:10px;font-weight:700;font-family:'Space Mono',monospace;}
+.role-badge.admin{background:var(--blue-bg);color:var(--blue);border:1px solid rgba(77,170,255,0.2);}
+.role-badge.scanner{background:var(--neon-dim);color:var(--neon);border:1px solid rgba(168,255,62,0.2);}
+.toggle{width:34px;height:18px;background:var(--border2);border-radius:9px;position:relative;cursor:pointer;transition:background 0.2s;border:none;flex-shrink:0;}
+.toggle.on{background:var(--neon);}
+.toggle::after{content:'';position:absolute;width:12px;height:12px;background:white;border-radius:50%;top:3px;left:3px;transition:transform 0.2s;box-shadow:0 1px 3px rgba(0,0,0,0.3);}
+.toggle.on::after{transform:translateX(16px);}
+.add-form{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:16px;}
+.add-form-title{font-family:'Black Ops One',cursive;font-size:14px;letter-spacing:2px;color:var(--neon);margin-bottom:14px;}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+.form-field label{display:block;font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px;font-family:'Space Mono',monospace;}
+.form-field input,.form-field select{width:100%;padding:9px 12px;border:1px solid var(--border2);border-radius:8px;font-size:13px;font-family:'Space Grotesk',sans-serif;background:var(--surface2);color:var(--text);outline:none;transition:border-color 0.2s;}
+.form-field input:focus,.form-field select:focus{border-color:var(--neon);}
+
+/* ── PERIOD NAV ── */
+.period-tabs{display:flex;background:var(--surface2);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:16px;}
+.period-tab{padding:8px 16px;font-size:12px;font-weight:600;cursor:pointer;border:none;background:none;font-family:'Space Grotesk',sans-serif;color:var(--text3);transition:all 0.15s;}
+.period-tab.active{background:var(--neon);color:#0d0f0a;}
+.date-nav{display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:5px 10px;margin-bottom:16px;}
+.date-nav button{border:none;background:none;cursor:pointer;padding:4px 8px;border-radius:6px;font-size:14px;color:var(--text2);transition:all 0.15s;}
+.date-nav button:hover{background:var(--surface);color:var(--text);}
+.date-label{font-size:12px;font-weight:600;color:var(--text);font-family:'Space Mono',monospace;min-width:160px;text-align:center;}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:20px;right:20px;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:12px 18px;border-radius:10px;font-size:12px;font-weight:500;box-shadow:var(--shadow-lg);z-index:9999;transform:translateY(80px);opacity:0;transition:all 0.3s cubic-bezier(0.4,0,0.2,1);}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast.success{background:rgba(168,255,62,0.15);color:var(--neon);border-color:rgba(168,255,62,0.3);}
+.toast.error{background:var(--red-bg);color:var(--red);border-color:rgba(255,77,77,0.3);}
+
+/* ── EMPTY / LOADING ── */
+.loading{display:flex;align-items:center;justify-content:center;padding:50px;color:var(--text3);font-size:13px;gap:10px;font-family:'Space Mono',monospace;}
+.spinner{width:16px;height:16px;border:2px solid var(--border2);border-top-color:var(--neon);border-radius:50%;animation:spin 0.7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty-state{text-align:center;padding:50px;color:var(--text3);font-family:'Space Mono',monospace;font-size:12px;}
+
+/* ── FILTROS ── */
+.filter-row{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;}
+.filter-select{padding:7px 12px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:'Space Grotesk',sans-serif;background:var(--surface2);color:var(--text);outline:none;cursor:pointer;}
+.filter-select:focus{border-color:var(--neon);}
+
+/* ── PAGINATION ── */
+.pagination{display:flex;align-items:center;padding:12px 20px;gap:6px;border-top:1px solid var(--border);}
+.pagination-info{font-size:11px;color:var(--text3);flex:1;font-family:'Space Mono',monospace;}
+.page-btn{width:28px;height:28px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text2);transition:all 0.15s;font-family:'Space Mono',monospace;}
+.page-btn:hover:not(:disabled){background:var(--surface);}
+.page-btn.active{background:var(--neon);color:#0d0f0a;border-color:var(--neon);}
+.page-btn:disabled{opacity:0.3;cursor:not-allowed;}
+
+/* ── RESPONSIVE ── */
+@media(max-width:1100px){.stats-grid{grid-template-columns:repeat(2,1fr);}.charts-grid{grid-template-columns:1fr;}}
+@media(max-width:768px){
+  .sidebar{width:100%;height:auto;position:fixed;bottom:0;top:auto;border-right:none;border-top:1px solid var(--border);flex-direction:row;padding:6px 8px;z-index:200;justify-content:space-around;}
+  .logo,.nav-label,.sidebar-footer{display:none;}
+  .nav{display:flex;flex-direction:row;gap:2px;width:100%;justify-content:space-around;}
+  .nav-item{flex-direction:column;gap:2px;padding:4px 6px;font-size:9px;border-radius:7px;flex:1;min-width:0;}
+  .nav-icon{font-size:18px;}
+  .main{margin-left:0;padding-bottom:68px;}
+  .topbar{padding:0 14px;height:52px;}
+  .content{padding:14px;}
+  .stats-grid{grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+  .stat-value{font-size:22px;}
+  .charts-grid{grid-template-columns:1fr;}
+  .form-grid{grid-template-columns:1fr;}
+  .date-nav,.period-tabs{flex-wrap:wrap;}
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="login-screen" id="loginScreen">
+<div class="login-card">
+  <div class="login-title">PACKSCAN</div>
+  <div class="login-sub">Dashboard · QGK Fulfillment</div>
+  <div class="login-error" id="loginError"></div>
+  <div class="login-field"><label>Email</label><input type="email" id="loginEmail" placeholder="admin@qgk.com" autocomplete="email"></div>
+  <div class="login-field"><label>Senha</label><input type="password" id="loginSenha" placeholder="••••••••" autocomplete="current-password"></div>
+  <button class="login-btn" id="loginBtn" onclick="fazerLogin()">⬡ ENTRAR</button>
+</div>
+</div>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="logo">
+    <svg width="30" height="30" viewBox="0 0 100 100"><polygon points="50,4 92,27 92,73 50,96 8,73 8,27" fill="#1a1d12" stroke="#2a2f1e" stroke-width="2"/><text x="50" y="64" text-anchor="middle" font-family="Black Ops One, cursive" font-size="32" fill="#a8ff3e">QGK</text></svg>
+    <div><div class="logo-title">PACKSCAN</div><div class="logo-sub">Dashboard</div></div>
+  </div>
+  <nav class="nav">
+    <div class="nav-label">Menu</div>
+    <button class="nav-item active" onclick="showTab('overview',this)"><span class="nav-icon">📊</span> Visão Geral</button>
+    <button class="nav-item" onclick="showTab('desempenho',this)"><span class="nav-icon">🏆</span> Desempenho</button>
+    <button class="nav-item" onclick="showTab('kits',this)"><span class="nav-icon">📦</span> Kits</button>
+    <button class="nav-item" onclick="showTab('devolucoes',this)"><span class="nav-icon">↩</span> Devoluções</button>
+    <button class="nav-item" onclick="showTab('busca',this)"><span class="nav-icon">🔍</span> Buscar</button>
+    <button class="nav-item nav-admin" onclick="showTab('usuarios',this)"><span class="nav-icon">👥</span> Usuários</button>
+    <button class="nav-item nav-admin" onclick="showTab('lojas',this)"><span class="nav-icon">🏪</span> Lojas</button>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="sync-row"><span class="sync-dot" id="syncDot"></span><span id="syncText">Conectado</span></div>
+    <button class="btn btn-ghost" style="width:100%;margin-top:8px;justify-content:center;" onclick="sincronizar()">🔄 Sincronizar</button>
+    <button class="btn btn-ghost" style="width:100%;margin-top:6px;justify-content:center;color:var(--red);" onclick="logout()">🚪 Sair</button>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+  <div class="topbar">
+    <div class="page-title" id="pageTitle">VISÃO GERAL</div>
+    <div class="topbar-actions">
+      <span style="font-size:10px;color:var(--text3);font-family:'Space Mono',monospace;" id="lastUpdate"></span>
+      <button class="btn btn-ghost" onclick="gerarPDF()">📄 PDF</button>
+      <button class="btn btn-primary" onclick="sincronizar()">🔄 Atualizar</button>
+      <div class="topbar-user" onclick="logout()">
+        <div class="topbar-avatar" id="topbarAvatar">?</div>
+        <span id="topbarNome">—</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- OVERVIEW -->
+    <div id="tab-overview" class="tab-content active">
+      <div class="stats-grid" id="statsGrid"><div class="loading"><div class="spinner"></div>Carregando...</div></div>
+      <div class="charts-grid" id="chartsGrid" style="display:none;">
+        <div class="card"><div class="card-header"><div><div class="card-title">KITS POR HORA</div><div class="card-sub">distribuição diária</div></div></div><div class="chart-body"><div class="hour-chart" id="hourChart"></div></div></div>
+        <div class="card"><div class="card-header"><div><div class="card-title">KITS POR LOJA</div><div class="card-sub">total acumulado</div></div></div><div class="chart-body bar-chart" id="lojaChart"></div></div>
+        <div class="card"><div class="card-header"><div><div class="card-title">TOP COLABORADORES</div><div class="card-sub">kits preparados</div></div></div><div class="chart-body bar-chart" id="colabChart"></div></div>
+        <div class="card"><div class="card-header"><div><div class="card-title">DEVOLUÇÕES POR LOJA</div><div class="card-sub">total acumulado</div></div></div><div class="chart-body bar-chart" id="devLojaChart"></div></div>
+      </div>
+    </div>
+
+    <!-- DESEMPENHO -->
+    <div id="tab-desempenho" class="tab-content">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+        <div class="period-tabs">
+          <button class="period-tab active" onclick="setPeriod('dia',this)">Dia</button>
+          <button class="period-tab" onclick="setPeriod('semana',this)">Semana</button>
+          <button class="period-tab" onclick="setPeriod('mes',this)">Mês</button>
+        </div>
+        <div class="date-nav">
+          <button onclick="navPeriod(-1)">‹</button>
+          <div class="date-label" id="periodLabel">—</div>
+          <button onclick="navPeriod(1)">›</button>
+          <button onclick="navPeriod(0)" style="font-size:11px;padding:4px 8px;font-family:'Space Grotesk',sans-serif;font-weight:600;">Atual</button>
+        </div>
+      </div>
+      <div class="stats-grid" id="desempStats"><div class="loading" style="grid-column:1/-1"><div class="spinner"></div>Carregando...</div></div>
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-header"><div><div class="card-title" id="desempChartTitle">EVOLUÇÃO</div><div class="card-sub" id="desempChartSub">kits por período</div></div></div>
+        <div style="padding:20px;"><div id="desempChart" style="display:flex;align-items:flex-end;gap:4px;height:120px;"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div><div class="card-title">🏆 RANKING COLABORADORES</div><div class="card-sub" id="rankingSub">no período</div></div></div>
+        <div class="ranking-list" id="rankingList"><div class="loading"><div class="spinner"></div>Carregando...</div></div>
+      </div>
+    </div>
+
+    <!-- KITS -->
+    <div id="tab-kits" class="tab-content">
+      <div class="filter-row">
+        <select class="filter-select" id="fKitLoja" onchange="pg.kits=1;renderKits()"><option value="">Todas as lojas</option></select>
+        <select class="filter-select" id="fKitCollab" onchange="pg.kits=1;renderKits()"><option value="">Todos os colaboradores</option></select>
+        <select class="filter-select" id="fKitFoto" onchange="pg.kits=1;renderKits()"><option value="">Com e sem foto</option><option value="sim">Com foto</option><option value="nao">Sem foto</option></select>
+        <input type="date" class="filter-select" id="fKitData" onchange="pg.kits=1;renderKits()">
+        <button class="btn btn-ghost" onclick="document.getElementById('fKitData').value='';pg.kits=1;renderKits()">✕ Data</button>
+      </div>
+      <div class="table-card">
+        <div class="table-header"><div class="card-title">KITS PREPARADOS</div><div class="search-box"><span style="color:var(--text3);">🔍</span><input type="text" id="searchKits" placeholder="Buscar pedido, cliente, loja..." oninput="pg.kits=1;renderKits()"></div></div>
+        <div id="kitsContainer"><div class="loading"><div class="spinner"></div>Carregando...</div></div>
+      </div>
+    </div>
+
+    <!-- DEVOLUÇÕES -->
+    <div id="tab-devolucoes" class="tab-content">
+      <div class="filter-row">
+        <select class="filter-select" id="fDevLoja" onchange="pg.devs=1;renderDevs()"><option value="">Todas as lojas</option></select>
+        <input type="date" class="filter-select" id="fDevData" onchange="pg.devs=1;renderDevs()">
+        <button class="btn btn-ghost" onclick="document.getElementById('fDevData').value='';pg.devs=1;renderDevs()">✕ Data</button>
+      </div>
+      <div class="table-card">
+        <div class="table-header"><div class="card-title">DEVOLUÇÕES</div><div class="search-box"><span style="color:var(--text3);">🔍</span><input type="text" id="searchDevs" placeholder="Buscar pedido, cliente..." oninput="pg.devs=1;renderDevs()"></div></div>
+        <div id="devsContainer"><div class="loading"><div class="spinner"></div>Carregando...</div></div>
+      </div>
+    </div>
+
+    <!-- BUSCA -->
+    <div id="tab-busca" class="tab-content">
+      <div class="card" style="padding:28px;margin-bottom:20px;">
+        <div style="font-family:'Black Ops One',cursive;font-size:18px;letter-spacing:3px;color:var(--neon);margin-bottom:6px;">🔍 BUSCAR PEDIDO</div>
+        <div style="font-size:12px;color:var(--text2);margin-bottom:20px;">Digite o número de rastreio, pedido, NF ou nome do cliente</div>
+        <div style="display:flex;gap:10px;">
+          <input type="text" id="buscaInput" placeholder="Ex: BR123456789SH, #123456, João Silva..." oninput="buscar()" style="flex:1;padding:12px 14px;border:1px solid var(--border2);border-radius:8px;font-size:14px;font-family:'Space Grotesk',sans-serif;background:var(--surface2);color:var(--text);outline:none;">
+          <button class="btn btn-primary" onclick="buscar()">Buscar</button>
+        </div>
+      </div>
+      <div id="buscaResultados"></div>
+    </div>
+
+    <!-- USUÁRIOS -->
+    <div id="tab-usuarios" class="tab-content">
+      <div class="add-form">
+        <div class="add-form-title">CADASTRAR USUÁRIO</div>
+        <div class="form-grid">
+          <div class="form-field"><label>Nome</label><input type="text" id="uNome" placeholder="Nome do colaborador"></div>
+          <div class="form-field"><label>Email</label><input type="email" id="uEmail" placeholder="email@qgk.com"></div>
+          <div class="form-field"><label>Senha</label><input type="password" id="uSenha" placeholder="Mínimo 6 caracteres"></div>
+          <div class="form-field"><label>Perfil</label><select id="uRole"><option value="scanner">Scanner (colaborador)</option><option value="admin">Admin (dashboard)</option></select></div>
+        </div>
+        <button class="btn btn-primary" onclick="cadastrarUsuario()">➕ Cadastrar</button>
+      </div>
+      <div id="listaUsuarios"><div class="loading"><div class="spinner"></div>Carregando...</div></div>
+    </div>
+
+    <!-- LOJAS -->
+    <div id="tab-lojas" class="tab-content">
+      <div class="add-form">
+        <div class="add-form-title">CADASTRAR LOJA</div>
+        <div style="display:flex;gap:10px;align-items:flex-end;margin-bottom:14px;">
+          <div class="form-field" style="flex:2;margin:0;"><label>Nome da Loja</label><input type="text" id="lNome" placeholder="Ex: Shopee SP, ML RJ..." onkeydown="if(event.key==='Enter')cadastrarLoja()"></div>
+          <div class="form-field" style="flex:1;margin:0;"><label>Plataforma</label><select id="lPlat"><option value="shopee">Shopee</option><option value="mercadolivre">Mercado Livre</option></select></div>
+          <button class="btn btn-primary" style="white-space:nowrap;" onclick="cadastrarLoja()">➕ Cadastrar</button>
+        </div>
+      </div>
+      <div id="listaLojas"><div class="loading"><div class="spinner"></div>Carregando...</div></div>
+    </div>
+
+  </div><!-- /content -->
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const { jsPDF } = window.jspdf;
+const APPS_SCRIPT_URL = 'COLE_SUA_URL_AQUI';
+const SESSION_KEY = 'qgk_packscan_dash';
+
+let todosKits = [], todasDevs = [];
+let desempPeriod = 'dia', desempOffset = 0;
+let pg = { kits: 1, devs: 1 };
+const POR_PAG = 20;
+let usuarioLogado = null;
+let _syncInterval = null;
+
+// ══════════════════════════════════════════
+// TABS
+// ══════════════════════════════════════════
+function showTab(tab, el) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  if (el) el.classList.add('active');
+  const titles = { overview:'VISÃO GERAL',desempenho:'DESEMPENHO',kits:'KITS PREPARADOS',devolucoes:'DEVOLUÇÕES',busca:'BUSCAR',usuarios:'USUÁRIOS',lojas:'LOJAS' };
+  document.getElementById('pageTitle').textContent = titles[tab] || tab;
+  if (tab === 'kits') renderKits();
+  if (tab === 'devolucoes') renderDevs();
+  if (tab === 'desempenho') renderDesempenho();
+  if (tab === 'usuarios') carregarUsuarios();
+  if (tab === 'lojas') carregarLojas();
+}
+
+// ══════════════════════════════════════════
+// JSONP
+// ══════════════════════════════════════════
+function jsonpRequest(params, timeout=12000) {
+  return new Promise((resolve,reject) => {
+    const cb='cb_'+Date.now()+'_'+Math.random().toString(36).slice(2);
+    const timer=setTimeout(()=>{delete window[cb];document.getElementById(cb)?.remove();reject(new Error('Timeout'));},timeout);
+    window[cb]=data=>{clearTimeout(timer);delete window[cb];document.getElementById(cb)?.remove();resolve(data);};
+    const qs=Object.entries({...params,callback:cb}).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
+    const s=document.createElement('script');s.id=cb;s.src=APPS_SCRIPT_URL+'?'+qs;
+    s.onerror=()=>{clearTimeout(timer);delete window[cb];s.remove();reject(new Error('Erro de rede'));};
+    document.head.appendChild(s);
+  });
+}
+
+// ══════════════════════════════════════════
+// AUTH
+// ══════════════════════════════════════════
+function hashSenha(s){let h=0;for(let i=0;i<s.length;i++)h=Math.imul(31,h)+s.charCodeAt(i)|0;return 'h'+Math.abs(h).toString(36);}
+
+async function fazerLogin() {
+  const email=document.getElementById('loginEmail').value.trim().toLowerCase();
+  const senha=document.getElementById('loginSenha').value;
+  const errEl=document.getElementById('loginError');
+  const btn=document.getElementById('loginBtn');
+  if(!email||!senha){errEl.textContent='Preencha email e senha.';errEl.style.display='block';return;}
+  btn.disabled=true;btn.textContent='⟳ Verificando...';errEl.style.display='none';
+  try {
+    const res=await jsonpRequest({action:'login',email,senha:hashSenha(senha)});
+    if(res&&res.ok){usuarioLogado={nome:res.nome,email:res.email,role:res.role};localStorage.setItem(SESSION_KEY,JSON.stringify(usuarioLogado));mostrarDash();}
+    else{errEl.textContent=res?.erro||'Email ou senha incorretos.';errEl.style.display='block';}
+  } catch(e){errEl.textContent=e?.message==='Timeout'?'Servidor demorou. Tente novamente.':'Sem conexão.';errEl.style.display='block';}
+  finally{btn.disabled=false;btn.textContent='⬡ ENTRAR';}
+}
+
+function mostrarDash() {
+  document.getElementById('loginScreen').classList.add('hidden');
+  const ini=(usuarioLogado.nome||usuarioLogado.email).charAt(0).toUpperCase();
+  document.getElementById('topbarAvatar').textContent=ini;
+  document.getElementById('topbarNome').textContent=usuarioLogado.nome||usuarioLogado.email;
+  if(usuarioLogado.role!=='admin') document.querySelectorAll('.nav-admin').forEach(b=>b.style.display='none');
+  const cached=localStorage.getItem('ps_dash_kits');
+  if(cached) try{todosKits=JSON.parse(cached);}catch(_){}
+  const cached2=localStorage.getItem('ps_dash_devs');
+  if(cached2) try{todasDevs=JSON.parse(cached2);}catch(_){}
+  renderOverview();
+  sincronizar();
+  if(_syncInterval)clearInterval(_syncInterval);
+  _syncInterval=setInterval(sincronizar,60000);
+}
+
+function logout() {
+  if(_syncInterval){clearInterval(_syncInterval);_syncInterval=null;}
+  localStorage.removeItem(SESSION_KEY);usuarioLogado=null;todosKits=[];todasDevs=[];
+  document.querySelectorAll('.nav-item').forEach(b=>b.style.display='');
+  document.getElementById('loginScreen').classList.remove('hidden');
+  document.getElementById('loginEmail').value='';document.getElementById('loginSenha').value='';document.getElementById('loginError').style.display='none';
+}
+
+// ══════════════════════════════════════════
+// SYNC
+// ══════════════════════════════════════════
+async function sincronizar() {
+  setSyncStatus('syncing','Sincronizando...');
+  try {
+    const [kits, devs] = await Promise.all([
+      jsonpRequest({action:'listarKits'}),
+      jsonpRequest({action:'listarDevolucoes'})
+    ]);
+    if(Array.isArray(kits)){todosKits=kits;localStorage.setItem('ps_dash_kits',JSON.stringify(kits));}
+    if(Array.isArray(devs)){todasDevs=devs;localStorage.setItem('ps_dash_devs',JSON.stringify(devs));}
+    renderOverview();
+    if(document.getElementById('tab-desempenho').classList.contains('active'))renderDesempenho();
+    if(document.getElementById('tab-kits').classList.contains('active'))renderKits();
+    if(document.getElementById('tab-devolucoes').classList.contains('active'))renderDevs();
+    setSyncStatus('ok','Conectado');
+    document.getElementById('lastUpdate').textContent='Atualizado '+new Date().toLocaleTimeString('pt-BR');
+    showToast('✓ Dados atualizados','success');
+  } catch(e) {
+    setSyncStatus('error','Sem conexão');
+    showToast('Usando dados em cache','error');
+  }
+}
+
+function setSyncStatus(s,t){const d=document.getElementById('syncDot');d.className='sync-dot'+(s==='syncing'?' syncing':s==='error'?' error':'');document.getElementById('syncText').textContent=t;}
+
+// ══════════════════════════════════════════
+// OVERVIEW
+// ══════════════════════════════════════════
+function renderOverview() {
+  const hoje = new Date();
+  const inicioDia = new Date(hoje.getFullYear(),hoje.getMonth(),hoje.getDate());
+  const kitsHoje = todosKits.filter(k=>new Date(k.dataHora||0)>=inicioDia);
+  const devsHoje = todasDevs.filter(d=>new Date(d.dataHora||0)>=inicioDia);
+  const colabs = new Set(expandirColabs(todosKits).map(k=>k.colaborador)).size;
+
+  document.getElementById('statsGrid').innerHTML = `
+    <div class="stat-card neon"><div class="stat-label">Total Kits</div><div class="stat-value">${todosKits.length}</div><div class="stat-sub">todos os tempos</div></div>
+    <div class="stat-card yellow"><div class="stat-label">Kits Hoje</div><div class="stat-value">${kitsHoje.length}</div><div class="stat-sub">dia atual</div></div>
+    <div class="stat-card blue"><div class="stat-label">Devoluções</div><div class="stat-value">${todasDevs.length}</div><div class="stat-sub">${devsHoje.length} hoje</div></div>
+    <div class="stat-card purple"><div class="stat-label">Colaboradores</div><div class="stat-value">${colabs}</div><div class="stat-sub">ativos</div></div>`;
+
+  if(!todosKits.length){document.getElementById('chartsGrid').style.display='none';return;}
+  document.getElementById('chartsGrid').style.display='grid';
+
+  // Por hora
+  const horas=Array(24).fill(0);
+  todosKits.forEach(k=>{const h=new Date(k.dataHora||0).getHours();if(h>=0)horas[h]++;});
+  const maxH=Math.max(...horas,1);
+  document.getElementById('hourChart').innerHTML=horas.map((v,h)=>`<div class="hour-col" title="${h}h: ${v}"><div class="hour-bar" style="height:${Math.max(2,v/maxH*100)}%"></div><div class="hour-label">${h<10?'0'+h:h}</div></div>`).join('');
+
+  renderBarChart('lojaChart',byField(todosKits,'loja'),8,'neon');
+  renderBarChart('colabChart',byField(expandirColabs(todosKits),'colaborador'),8,'blue');
+  renderBarChart('devLojaChart',byField(todasDevs,'loja'),6,'yellow');
+
+  // Preenche filtros
+  preencherFiltros();
+}
+
+function renderBarChart(id, data, limit, color) {
+  const items = data.slice(0,limit);
+  const max = items[0]?.[1]||1;
+  document.getElementById(id).innerHTML = items.map(([label,qtd])=>`<div class="bar-item"><div class="bar-label" title="${label}">${esc(label)}</div><div class="bar-track"><div class="bar-fill ${color}" style="width:${qtd/max*100}%"></div></div><div class="bar-value">${qtd}</div></div>`).join('');
+}
+
+function byField(arr, field) {
+  const m={};arr.forEach(k=>{const v=k[field]||'—';m[v]=(m[v]||0)+1;});
+  return Object.entries(m).sort((a,b)=>b[1]-a[1]);
+}
+
+function preencherFiltros() {
+  const lojas=[...new Set(todosKits.map(k=>k.loja))].sort();
+  const colabs=[...new Set(todosKits.map(k=>k.colaborador))].sort();
+  const lojasD=[...new Set(todasDevs.map(d=>d.loja))].sort();
+  document.getElementById('fKitLoja').innerHTML='<option value="">Todas as lojas</option>'+lojas.map(l=>`<option>${esc(l)}</option>`).join('');
+  document.getElementById('fKitCollab').innerHTML='<option value="">Todos os colaboradores</option>'+colabs.map(c=>`<option>${esc(c)}</option>`).join('');
+  document.getElementById('fDevLoja').innerHTML='<option value="">Todas as lojas</option>'+lojasD.map(l=>`<option>${esc(l)}</option>`).join('');
+}
+
+// ══════════════════════════════════════════
+// DESEMPENHO
+// ══════════════════════════════════════════
+function setPeriod(p,el){desempPeriod=p;desempOffset=0;document.querySelectorAll('.period-tab').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');renderDesempenho();}
+function navPeriod(d){if(d===0)desempOffset=0;else desempOffset+=d;renderDesempenho();}
+
+function getPeriodRange(p,offset) {
+  const now=new Date();let inicio,fim;
+  if(p==='dia'){inicio=new Date(now.getFullYear(),now.getMonth(),now.getDate()+offset);fim=new Date(inicio);fim.setDate(fim.getDate()+1);}
+  else if(p==='semana'){const dow=now.getDay();const dSeg=dow===0?-6:1-dow;const mon=new Date(now);mon.setDate(now.getDate()+dSeg+offset*7);inicio=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate());fim=new Date(inicio);fim.setDate(fim.getDate()+7);}
+  else{inicio=new Date(now.getFullYear(),now.getMonth()+offset,1);fim=new Date(now.getFullYear(),now.getMonth()+offset+1,1);}
+  return{inicio,fim};
+}
+
+function getPeriodLabel(p,offset) {
+  const{inicio}=getPeriodRange(p,offset);const now=new Date();
+  if(p==='dia'){const hoje=new Date(now.getFullYear(),now.getMonth(),now.getDate());const diff=Math.round((inicio-hoje)/86400000);if(diff===0)return'Hoje';if(diff===-1)return'Ontem';return inicio.toLocaleDateString('pt-BR');}
+  if(p==='semana'){const{fim}=getPeriodRange(p,offset);const fD=new Date(fim);fD.setDate(fD.getDate()-1);return`${inicio.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})} – ${fD.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}`;}
+  return inicio.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+}
+
+function renderDesempenho() {
+  const range=getPeriodRange(desempPeriod,desempOffset);
+  const label=getPeriodLabel(desempPeriod,desempOffset);
+  document.getElementById('periodLabel').textContent=label;
+  const kits=todosKits.filter(k=>{const d=new Date(k.dataHora||0);return d>=range.inicio&&d<range.fim;});
+  const devs=todasDevs.filter(d=>{const dt=new Date(d.dataHora||0);return dt>=range.inicio&&dt<range.fim;});
+  const colabs=new Set(expandirColabs(kits).map(k=>k.colaborador)).size;
+  const media=colabs>0?(kits.length/colabs).toFixed(1):'—';
+
+  document.getElementById('desempStats').innerHTML=`
+    <div class="stat-card neon"><div class="stat-label">Kits</div><div class="stat-value">${kits.length}</div><div class="stat-sub">${label}</div></div>
+    <div class="stat-card yellow"><div class="stat-label">Devoluções</div><div class="stat-value">${devs.length}</div><div class="stat-sub">no período</div></div>
+    <div class="stat-card blue"><div class="stat-label">Colaboradores</div><div class="stat-value">${colabs}</div><div class="stat-sub">com registros</div></div>
+    <div class="stat-card purple"><div class="stat-label">Média / Colab</div><div class="stat-value">${media}</div><div class="stat-sub">kits por pessoa</div></div>`;
+
+  // Gráfico evolução
+  const buckets=getPeriodBuckets(desempPeriod,range);
+  const counts=buckets.map(b=>kits.filter(k=>{const d=new Date(k.dataHora||0);return d>=b.inicio&&d<b.fim;}).length);
+  const maxV=Math.max(...counts,1);
+  document.getElementById('desempChartTitle').textContent={dia:'KITS POR HORA',semana:'KITS POR DIA',mes:'KITS POR SEMANA'}[desempPeriod];
+  document.getElementById('desempChartSub').textContent=label;
+  document.getElementById('desempChart').innerHTML=counts.map((v,i)=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end;"><div style="font-family:'Space Mono',monospace;font-size:9px;color:var(--text3);">${v>0?v:''}</div><div style="width:100%;background:var(--neon);border-radius:3px 3px 0 0;min-height:2px;height:${Math.max(2,v/maxV*100)}%;opacity:${v>0?'0.85':'0.15'};" title="${buckets[i].label}: ${v}"></div><div style="font-size:${desempPeriod==='dia'?'8':'10'}px;color:var(--text3);font-family:'Space Mono',monospace;">${buckets[i].label}</div></div>`).join('');
+
+  // Ranking
+  const porColab={};
+  expandirColabs(kits).forEach(k=>{if(!porColab[k.colaborador])porColab[k.colaborador]={total:0};porColab[k.colaborador].total++;});
+  const sorted=Object.entries(porColab).sort((a,b)=>b[1].total-a[1].total);
+  const maxR=sorted[0]?.[1].total||1;
+  document.getElementById('rankingSub').textContent=`Performance: ${label}`;
+  if(!sorted.length){document.getElementById('rankingList').innerHTML='<div class="empty-state">Nenhum lançamento neste período</div>';return;}
+  const clsMap=['gold','silver','bronze'];
+  const symMap=['🥇','🥈','🥉'];
+  document.getElementById('rankingList').innerHTML=sorted.map(([nome,d],i)=>`<div class="ranking-item ${clsMap[i]||''}"><div class="rank-pos ${clsMap[i]||'other'}">${symMap[i]||i+1}</div><div class="rank-avatar">${nome.charAt(0).toUpperCase()}</div><div class="rank-info"><div class="rank-name">${esc(nome)}</div><div class="rank-detail">rank #${i+1}</div></div><div class="rank-bar-wrap"><div class="rank-track"><div class="rank-fill" style="width:${d.total/maxR*100}%"></div></div><div class="rank-count">${d.total}</div></div></div>`).join('');
+}
+
+function getPeriodBuckets(p,range) {
+  const{inicio,fim}=range;const buckets=[];
+  if(p==='dia'){for(let h=0;h<24;h++){const s=new Date(inicio);s.setHours(h);const e=new Date(inicio);e.setHours(h+1);buckets.push({label:`${h<10?'0'+h:h}h`,inicio:s,fim:e});}}
+  else if(p==='semana'){const dias=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];for(let d=0;d<7;d++){const s=new Date(inicio);s.setDate(s.getDate()+d);const e=new Date(s);e.setDate(e.getDate()+1);buckets.push({label:dias[d],inicio:s,fim:e});}}
+  else{let cur=new Date(inicio);let w=1;while(cur<fim){const s=new Date(cur);const e=new Date(cur);e.setDate(e.getDate()+7);const ef=e>fim?new Date(fim):e;buckets.push({label:`S${w++}`,inicio:s,fim:ef});cur=new Date(e);}}
+  return buckets;
+}
+
+// ══════════════════════════════════════════
+// TABELAS
+// ══════════════════════════════════════════
+function renderKits() {
+  const search=(document.getElementById('searchKits')?.value||'').toLowerCase();
+  const fLoja=document.getElementById('fKitLoja')?.value||'';
+  const fCollab=document.getElementById('fKitCollab')?.value||'';
+  const fFoto=document.getElementById('fKitFoto')?.value||'';
+  const fData=document.getElementById('fKitData')?.value||'';
+  let filtrados=todosKits.filter(k=>{
+    const txt=(k.numeroPedido+k.nomeCliente+k.loja+k.colaborador+k.rastreio).toLowerCase();
+    if(search&&!txt.includes(search))return false;
+    if(fLoja&&k.loja!==fLoja)return false;
+    if(fCollab&&k.colaborador!==fCollab)return false;
+    if(fFoto==='sim'&&!k.temFoto)return false;
+    if(fFoto==='nao'&&k.temFoto)return false;
+    if(fData){const d=new Date(k.dataHora||0);const ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(ds!==fData)return false;}
+    return true;
+  });
+  renderTabela('kitsContainer', filtrados, pg.kits, 'kits', r=>`<tr><td><span class="mono">${esc(r.numeroPedido||r.rastreio||'—')}</span></td><td>${esc(r.nomeCliente||'—')}</td><td>${esc(r.colaborador)}</td><td>${esc(r.loja)}</td><td>${r.temFoto?'<span class="badge badge-neon">📷 Sim</span>':'<span class="badge badge-gray">Não</span>'}</td><td><span class="mono">${fmtData(r.dataHora)}</span></td></tr>`,
+  ['Pedido/Rastreio','Cliente','Colaborador','Loja','Foto','Data/Hora']);
+}
+
+function renderDevs() {
+  const search=(document.getElementById('searchDevs')?.value||'').toLowerCase();
+  const fLoja=document.getElementById('fDevLoja')?.value||'';
+  const fData=document.getElementById('fDevData')?.value||'';
+  let filtrados=todasDevs.filter(d=>{
+    const txt=(d.numeroPedido+d.nomeCliente+d.loja+d.colaborador+d.rastreio).toLowerCase();
+    if(search&&!txt.includes(search))return false;
+    if(fLoja&&d.loja!==fLoja)return false;
+    if(fData){const dt=new Date(d.dataHora||0);const ds=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');if(ds!==fData)return false;}
+    return true;
+  });
+  renderTabela('devsContainer', filtrados, pg.devs, 'devs', r=>`<tr><td><span class="mono">${esc(r.numeroPedido||r.rastreio||'—')}</span></td><td>${esc(r.nomeCliente||'—')}</td><td>${esc(r.colaborador)}</td><td>${esc(r.loja)}</td><td style="font-size:11px;">${esc(r.motivoDevolucao||'—')}</td><td><span class="mono">${fmtData(r.dataHora)}</span></td></tr>`,
+  ['Pedido/Rastreio','Cliente','Colaborador','Loja','Motivo','Data/Hora']);
+}
+
+function renderTabela(containerId, dados, pagina, tipo, rowFn, headers) {
+  const total=dados.length;
+  const totalPages=Math.max(1,Math.ceil(total/POR_PAG));
+  pg[tipo]=Math.max(1,Math.min(pagina,totalPages));
+  const inicio=(pg[tipo]-1)*POR_PAG;
+  const pagDados=dados.slice(inicio,inicio+POR_PAG);
+  if(!pagDados.length){document.getElementById(containerId).innerHTML='<div class="empty-state">Nenhum registro encontrado</div>';return;}
+  const th=headers.map(h=>`<th>${h}</th>`).join('');
+  const rows=pagDados.map(rowFn).join('');
+  const pag=totalPages>1?`<div class="pagination"><div class="pagination-info">Mostrando ${inicio+1}–${Math.min(inicio+POR_PAG,total)} de ${total}</div><button class="page-btn" onclick="irPag('${tipo}',${pg[tipo]-1})" ${pg[tipo]<=1?'disabled':''}>‹</button>${Array.from({length:Math.min(5,totalPages)},(_,i)=>{const p=Math.max(1,pg[tipo]-2)+i;if(p>totalPages)return'';return`<button class="page-btn ${p===pg[tipo]?'active':''}" onclick="irPag('${tipo}',${p})">${p}</button>`;}).join('')}<button class="page-btn" onclick="irPag('${tipo}',${pg[tipo]+1})" ${pg[tipo]>=totalPages?'disabled':''}>›</button></div>`:'';
+  document.getElementById(containerId).innerHTML=`<table><thead><tr>${th}</tr></thead><tbody>${rows}</tbody></table>${pag}`;
+}
+
+function irPag(tipo, p){pg[tipo]=p;tipo==='kits'?renderKits():renderDevs();}
+
+// ══════════════════════════════════════════
+// BUSCA
+// ══════════════════════════════════════════
+function buscar() {
+  const termo=document.getElementById('buscaInput').value.trim().toLowerCase();
+  const el=document.getElementById('buscaResultados');
+  if(!termo){el.innerHTML='';return;}
+  const todosItens=[...todosKits.map(k=>({...k,_tipo:'kit'})),...todasDevs.map(d=>({...d,_tipo:'dev'}))];
+  const encontrados=todosItens.filter(n=>
+    (n.numeroPedido||'').toLowerCase().includes(termo)||
+    (n.nomeCliente||'').toLowerCase().includes(termo)||
+    (n.rastreio||'').toLowerCase().includes(termo)||
+    (n.numeroNF||'').toLowerCase().includes(termo)||
+    (n.loja||'').toLowerCase().includes(termo)
+  );
+  if(!encontrados.length){el.innerHTML='<div class="empty-state">Nenhum resultado encontrado</div>';return;}
+  el.innerHTML=`<div style="font-size:11px;color:var(--text3);margin-bottom:12px;font-family:\'Space Mono\',monospace;">${encontrados.length} resultado(s)</div>`+
+  encontrados.slice(0,30).map(n=>`<div style="background:var(--surface);border:1px solid ${n._tipo==='dev'?'rgba(255,216,77,0.3)':'rgba(168,255,62,0.15)'};border-radius:10px;padding:16px 20px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;">
+    <div>
+      <div style="font-family:'Black Ops One',cursive;font-size:16px;letter-spacing:2px;color:${n._tipo==='dev'?'var(--yellow)':'var(--neon)'};">${n._tipo==='dev'?'↩ DEVOLUÇÃO':'📦 KIT'} #${esc(n.numeroPedido||n.rastreio||'—')}</div>
+      <div style="font-size:12px;color:var(--text2);margin-top:4px;">👤 ${esc(n.nomeCliente||'—')} · 🏪 ${esc(n.loja||'—')} · ${esc(n.colaborador||'—')}</div>
+      <div style="font-size:10px;color:var(--text3);font-family:'Space Mono',monospace;margin-top:2px;">${fmtData(n.dataHora)}</div>
+    </div>
+    <span class="badge ${n._tipo==='dev'?'badge-yellow':'badge-neon'}">${n._tipo==='dev'?'DEV':'KIT'}</span>
+  </div>`).join('');
+}
+
+// ══════════════════════════════════════════
+// GESTÃO USUÁRIOS
+// ══════════════════════════════════════════
+async function carregarUsuarios() {
+  try{const lista=await jsonpRequest({action:'listarUsuarios'});renderUsuarios(Array.isArray(lista)?lista:[]);}
+  catch(e){document.getElementById('listaUsuarios').innerHTML='<div class="empty-state">Erro ao carregar usuários</div>';}
+}
+function renderUsuarios(lista) {
+  if(!lista.length){document.getElementById('listaUsuarios').innerHTML='<div class="empty-state">Nenhum usuário cadastrado</div>';return;}
+  document.getElementById('listaUsuarios').innerHTML=lista.map(u=>`<div class="user-card"><div class="user-info"><div class="user-avatar ${u.role==='admin'?'admin':''}">${esc((u.nome||u.email).charAt(0).toUpperCase())}</div><div><div class="user-name">${esc(u.nome||'—')}</div><div class="user-email">${esc(u.email)}</div></div></div><div class="user-actions"><span class="role-badge ${u.role}">${u.role==='admin'?'Admin':'Scanner'}</span><button class="toggle ${u.ativo!==false?'on':''}" onclick="toggleUser(${JSON.stringify(u.email)},${u.ativo!==false})"></button><button class="btn-icon" onclick="excluirUser(${JSON.stringify(u.email)})">🗑</button></div></div>`).join('');
+}
+async function cadastrarUsuario(){const n=document.getElementById('uNome').value.trim(),e=document.getElementById('uEmail').value.trim().toLowerCase(),s=document.getElementById('uSenha').value,r=document.getElementById('uRole').value;if(!n||!e||!s){showToast('Preencha todos os campos','error');return;}if(s.length<6){showToast('Senha mínimo 6 caracteres','error');return;}try{const res=await jsonpRequest({action:'cadastrarUsuario',nome:n,email:e,senhaHash:hashSenha(s),role:r});if(res?.ok){showToast('✓ Usuário cadastrado!','success');document.getElementById('uNome').value='';document.getElementById('uEmail').value='';document.getElementById('uSenha').value='';carregarUsuarios();}else showToast(res?.erro||'Erro ao cadastrar','error');}catch(e){showToast('Sem conexão','error');}}
+async function toggleUser(email,ativo){try{await jsonpRequest({action:'toggleUsuario',email,ativo:!ativo});showToast(ativo?'Usuário desativado':'✓ Usuário ativado','');carregarUsuarios();}catch(e){showToast('Erro','error');}}
+async function excluirUser(email){if(!confirm(`Excluir ${email}?`))return;try{await jsonpRequest({action:'excluirUsuario',email});showToast('✓ Excluído','success');carregarUsuarios();}catch(e){showToast('Erro','error');}}
+
+// ══════════════════════════════════════════
+// LOJAS
+// ══════════════════════════════════════════
+async function carregarLojas(){try{const lista=await jsonpRequest({action:'listarLojas'});renderLojas(Array.isArray(lista)?lista:[]);}catch(e){document.getElementById('listaLojas').innerHTML='<div class="empty-state">Erro ao carregar lojas</div>';}}
+function renderLojas(lista){if(!lista.length){document.getElementById('listaLojas').innerHTML='<div class="empty-state">Nenhuma loja cadastrada</div>';return;}document.getElementById('listaLojas').innerHTML=lista.map(l=>`<div class="user-card"><div class="user-info"><div class="user-avatar" style="background:var(--blue);">🏪</div><div><div class="user-name">${esc(l.nome)}</div><div class="user-email">${(l.plataforma||'shopee').toUpperCase()}</div></div></div><div class="user-actions"><button class="btn-icon" onclick="excluirLoja(${JSON.stringify(l.nome)})">🗑</button></div></div>`).join('');}
+async function cadastrarLoja(){const n=document.getElementById('lNome').value.trim(),p=document.getElementById('lPlat').value;if(!n){showToast('Digite o nome da loja','error');return;}try{const res=await jsonpRequest({action:'adicionarLoja',nome:n,plataforma:p});if(res?.ok){showToast(res.jaExistia?'⚠ Loja já existe':'✓ Loja cadastrada!','success');document.getElementById('lNome').value='';carregarLojas();}else showToast(res?.erro||'Erro','error');}catch(e){showToast('Sem conexão','error');}}
+async function excluirLoja(nome){if(!confirm(`Excluir "${nome}"?`))return;try{await jsonpRequest({action:'excluirLoja',nome});showToast('✓ Loja excluída','success');carregarLojas();}catch(e){showToast('Erro','error');}}
+
+// ══════════════════════════════════════════
+// PDF
+// ══════════════════════════════════════════
+function gerarPDF(){
+  if(!todosKits.length){showToast('Nenhum dado para exportar','error');return;}
+  const doc=new jsPDF();const pw=doc.internal.pageSize.getWidth();
+  doc.setFontSize(18);doc.setTextColor(17,24,39);doc.text('QGK – PackScan Relatório',pw/2,18,{align:'center'});
+  doc.setFontSize(9);doc.setTextColor(107,114,128);doc.text(`Gerado em ${new Date().toLocaleString('pt-BR')} · ${todosKits.length} kits`,pw/2,26,{align:'center'});
+  doc.autoTable({startY:34,head:[['Pedido','Cliente','Colaborador','Loja','Foto','Data']],body:todosKits.map(k=>[k.numeroPedido||k.rastreio||'—',k.nomeCliente||'—',k.colaborador,k.loja,k.temFoto?'Sim':'Não',fmtData(k.dataHora)]),styles:{fontSize:8,cellPadding:3},headStyles:{fillColor:[17,24,39],textColor:255},alternateRowStyles:{fillColor:[249,250,251]}});
+  doc.save(`packscan_kits_${new Date().toLocaleDateString('pt-BR').replace(/\//g,'-')}.pdf`);
+  showToast('✓ PDF exportado!','success');
+}
+
+// ══════════════════════════════════════════
+// UTILS
+// ══════════════════════════════════════════
+function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function fmtData(d){if(!d)return'—';try{return new Date(d).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});}catch{return String(d);}}
+function expandirColabs(arr){const r=[];arr.forEach(k=>{const partes=(k.colaborador||'').split('+').map(s=>s.trim()).filter(Boolean);partes.length<=1?r.push(k):partes.forEach(n=>r.push({...k,colaborador:n}));});return r;}
+function showToast(msg,type=''){const t=document.getElementById('toast');t.textContent=msg;t.className='toast show '+type;setTimeout(()=>t.classList.remove('show'),3500);}
+function hashSenha(s){let h=0;for(let i=0;i<s.length;i++)h=Math.imul(31,h)+s.charCodeAt(i)|0;return 'h'+Math.abs(h).toString(36);}
+
+// ══════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════
+window.addEventListener('load',()=>{
+  ['loginEmail','loginSenha'].forEach(id=>document.getElementById(id)?.addEventListener('keydown',e=>{if(e.key==='Enter')fazerLogin();}));
+  const sess=localStorage.getItem(SESSION_KEY);
+  if(sess)try{usuarioLogado=JSON.parse(sess);mostrarDash();}catch(_){}
+});
+</script>
+</body>
+</html>
+
