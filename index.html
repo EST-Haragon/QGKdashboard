@@ -381,6 +381,13 @@ tbody td{padding:11px 14px;font-size:12px;color:var(--text);}
         </div>
       </div>
       <div id="listaLojas"><div class="loading"><div class="spinner"></div>Carregando...</div></div>
+
+      <!-- Status OAuth Mercado Livre -->
+      <div style="margin-top:24px;">
+        <div style="font-size:10px;font-family:'Space Mono',monospace;letter-spacing:2px;color:var(--text3);text-transform:uppercase;margin-bottom:10px;">🔗 AUTORIZAÇÃO MERCADO LIVRE</div>
+        <div id="mlStatusList"><div class="loading"><div class="spinner"></div>Verificando tokens ML...</div></div>
+        <button class="btn btn-secondary" style="margin-top:10px;font-size:12px;" onclick="carregarStatusML()">🔄 Atualizar Status</button>
+      </div>
     </div>
 
   </div><!-- /content -->
@@ -414,7 +421,7 @@ function showTab(tab, el) {
   if (tab === 'devolucoes') renderDevs();
   if (tab === 'desempenho') renderDesempenho();
   if (tab === 'usuarios') carregarUsuarios();
-  if (tab === 'lojas') carregarLojas();
+  if (tab === 'lojas') { carregarLojas(); carregarStatusML(); }
 }
 
 // ══════════════════════════════════════════
@@ -720,8 +727,36 @@ async function excluirUser(email){if(!confirm(`Excluir ${email}?`))return;try{aw
 // ══════════════════════════════════════════
 async function carregarLojas(){try{const lista=await jsonpRequest({action:'listarLojas'});renderLojas(Array.isArray(lista)?lista:[]);}catch(e){document.getElementById('listaLojas').innerHTML='<div class="empty-state">Erro ao carregar lojas</div>';}}
 function renderLojas(lista){if(!lista.length){document.getElementById('listaLojas').innerHTML='<div class="empty-state">Nenhuma loja cadastrada</div>';return;}document.getElementById('listaLojas').innerHTML=lista.map(l=>`<div class="user-card"><div class="user-info"><div class="user-avatar" style="background:var(--blue);">🏪</div><div><div class="user-name">${esc(l.nome)}</div><div class="user-email">${(l.plataforma||'shopee').toUpperCase()}</div></div></div><div class="user-actions"><button class="btn-icon" onclick="excluirLoja(${JSON.stringify(l.nome)})">🗑</button></div></div>`).join('');}
-async function cadastrarLoja(){const n=document.getElementById('lNome').value.trim(),p=document.getElementById('lPlat').value;if(!n){showToast('Digite o nome da loja','error');return;}try{const res=await jsonpRequest({action:'adicionarLoja',nome:n,plataforma:p});if(res?.ok){showToast(res.jaExistia?'⚠ Loja já existe':'✓ Loja cadastrada!','success');document.getElementById('lNome').value='';carregarLojas();}else showToast(res?.erro||'Erro','error');}catch(e){showToast('Sem conexão','error');}}
-async function excluirLoja(nome){if(!confirm(`Excluir "${nome}"?`))return;try{await jsonpRequest({action:'excluirLoja',nome});showToast('✓ Loja excluída','success');carregarLojas();}catch(e){showToast('Erro','error');}}
+async function cadastrarLoja(){const n=document.getElementById('lNome').value.trim(),p=document.getElementById('lPlat').value;if(!n){showToast('Digite o nome da loja','error');return;}try{const res=await jsonpRequest({action:'adicionarLoja',nome:n,plataforma:p});if(res?.ok){showToast(res.jaExistia?'⚠ Loja já existe':'✓ Loja cadastrada!','success');document.getElementById('lNome').value='';carregarLojas();carregarStatusML();}else showToast(res?.erro||'Erro','error');}catch(e){showToast('Sem conexão','error');}}
+async function excluirLoja(nome){if(!confirm(`Excluir "${nome}"?`))return;try{await jsonpRequest({action:'excluirLoja',nome});showToast('✓ Loja excluída','success');carregarLojas();carregarStatusML();}catch(e){showToast('Erro','error');}}
+
+async function carregarStatusML() {
+  const el = document.getElementById('mlStatusList');
+  if (!el) return;
+  el.innerHTML = '<div class="loading"><div class="spinner"></div>Verificando...</div>';
+  try {
+    const lista = await jsonpRequest({ action: 'ml_tokens' });
+    if (!Array.isArray(lista) || !lista.length) {
+      el.innerHTML = '<div style="color:var(--text3);font-size:12px;font-family:\'Space Mono\',monospace;padding:10px;">Nenhuma loja Mercado Livre cadastrada.</div>';
+      return;
+    }
+    el.innerHTML = lista.map(s => {
+      const cor = !s.autorizado ? 'var(--red)' : s.expirado ? 'var(--yellow)' : 'var(--neon)';
+      const label = !s.autorizado ? '⚠ Não autorizado' : s.expirado ? '⟳ Token expirado' : '✓ Autorizado';
+      const btnLabel = !s.autorizado || s.expirado ? 'Autorizar →' : 'Reautorizar';
+      return `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;margin-bottom:6px;">
+          <div>
+            <div style="font-size:13px;font-weight:600;color:var(--text);">${esc(s.loja)}</div>
+            <div style="font-size:11px;font-family:'Space Mono',monospace;color:${cor};margin-top:2px;">${label}${s.seller_id ? ` · ID ${s.seller_id}` : ''}</div>
+          </div>
+          <a href="${s.authUrl}" target="_blank" style="background:var(--neon);color:#0d0f0a;padding:6px 14px;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;font-family:'Space Mono',monospace;">${btnLabel}</a>
+        </div>`;
+    }).join('');
+  } catch(e) {
+    el.innerHTML = `<div style="color:var(--red);font-size:12px;padding:10px;">Erro ao verificar tokens: ${esc(e.message)}</div>`;
+  }
+}
 
 // ══════════════════════════════════════════
 // PDF
@@ -756,4 +791,3 @@ window.addEventListener('load',()=>{
 </script>
 </body>
 </html>
-
